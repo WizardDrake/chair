@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Wheely Bad Idea" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#141821" />
+  <title>WHEELY BAD IDEA — Office Chair Time Trials</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ==================== MAIN MENU ==================== -->
+  <div id="main-menu" class="overlay menu-overlay">
+    <div class="menu-shell">
+      <header class="menu-header">
+        <div>
+          <div class="brand-kicker">OFFICE CHAIR TIME TRIALS</div>
+          <h1 class="game-title">WHEELY <span>BAD</span> IDEA</h1>
+          <p class="game-subtitle">Aim with your mouse. Hold left click to spray.</p>
+        </div>
+        <div class="mode-cta-row">
+          <button class="btn-primary btn-coral" id="btn-play-solo">SOLO TIME TRIAL</button>
+          <button class="btn-primary btn-violet" id="btn-play-endless">
+            ENDLESS MODE <span id="menu-endless-best" class="btn-sub-chip">INFINITE</span>
+          </button>
+          <button class="btn-primary btn-amber" id="btn-open-hotseat">HOT SEAT (2–6P)</button>
+          <button class="btn-secondary" id="btn-open-editor">TRACK EDITOR</button>
+        </div>
+      </header>
+
+      <!-- TECHNICAL POINT-TO-POINT STAGES -->
+      <section class="tracks-panel">
+        <div class="tracks-bar">
+          <div id="tier-filters" class="pill-group">
+            <button class="pill-btn active" data-tier="All">All Stages (8+)</button>
+            <button class="pill-btn" data-tier="Club">Club</button>
+            <button class="pill-btn" data-tier="Technical">Technical</button>
+            <button class="pill-btn" data-tier="Master">Master</button>
+            <button class="pill-btn" data-tier="Endurance">Endurance</button>
+            <button class="pill-btn" data-tier="Custom">Custom</button>
+          </div>
+          <button class="btn-ghost" id="btn-remix-selected">Remix in Editor</button>
+        </div>
+        <div id="track-grid" class="track-grid"></div>
+      </section>
+
+      <footer class="menu-footer">
+        <div class="controls-legend">
+          <span><kbd>Mouse</kbd> Aim</span>
+          <span><kbd>Left Click</kbd> Spray</span>
+          <span><kbd>Backspace</kbd> Checkpoint</span>
+          <span><kbd>R</kbd> Restart</span>
+          <span><kbd>M</kbd> Map</span>
+        </div>
+        <div class="footer-btns">
+          <button class="btn-ghost" id="btn-menu-mobile">Mobile: AUTO</button>
+          <button class="btn-ghost" id="btn-menu-ios">iOS App</button>
+          <button class="btn-ghost" id="btn-menu-graphics">Graphics</button>
+          <button class="btn-ghost" id="btn-menu-mute">SFX: ON</button>
+          <button class="btn-ghost" id="btn-menu-shake">Shake: ON</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ==================== LIVE TIME TRIAL HUD ==================== -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top-left hud-card">
+      <div id="hud-primary" class="hud-primary">00:00.00</div>
+      <div id="hud-secondary" class="hud-secondary">PB --:--.--</div>
+    </div>
+
+    <div id="hud-fps" class="fps-chip hidden">60 FPS</div>
+
+    <div class="hud-top-right">
+      <button class="btn-hud accent hidden" id="btn-hud-back-editor">Back to Editor [Esc]</button>
+      <button class="btn-hud violet hidden" id="btn-hud-new-seed">New Seed [N]</button>
+      <button class="btn-hud" id="btn-hud-restart">Restart [R]</button>
+      <button class="btn-hud" id="btn-hud-pause">Pause [Esc]</button>
+    </div>
+
+    <div id="hud-live-board" class="hud-live-board hud-card hidden">
+      <div class="lb-head">
+        <span id="lb-title">MEDAL TARGETS</span>
+        <span id="lb-sub" class="lb-sub"></span>
+      </div>
+      <div id="lb-rows" class="lb-rows"></div>
+    </div>
+
+    <div id="hud-toast" class="hud-toast hud-card hidden"></div>
+    <div id="hud-countdown" class="hud-countdown hidden">3</div>
+
+    <div class="hud-bottom-left hud-card">
+      <div class="speed-main">
+        <span id="hud-speed">0</span>
+        <span class="speed-unit">KM/H</span>
+      </div>
+      <div class="thrust-bar-bg">
+        <div id="hud-thrust-fill" class="thrust-bar-fill"></div>
+      </div>
+    </div>
+
+    <div id="minimap-wrap" class="minimap-wrap">
+      <canvas id="minimap-canvas" width="240" height="168"></canvas>
+    </div>
+
+    <!-- MOBILE / iOS MULTI-TOUCH CONTROLS OVERLAY -->
+    <div id="touch-controls" class="touch-controls">
+      <div id="touch-stick-zone" class="touch-stick-zone">
+        <div id="stick-base" class="stick-base">
+          <div id="stick-knob" class="stick-knob"></div>
+        </div>
+      </div>
+      <div id="touch-boost-zone" class="touch-boost-zone">
+        <button id="btn-touch-boost" class="touch-boost-btn" type="button">
+          <span class="tb-main">SPRAY</span>
+        </button>
+      </div>
+      <div class="touch-quick-bar">
+        <button id="btn-touch-seed" class="btn-hud violet compact hidden" type="button">Seed</button>
+        <button id="btn-touch-cp" class="btn-hud compact" type="button">CP</button>
+        <button id="btn-touch-restart" class="btn-hud compact" type="button">R</button>
+        <button id="btn-touch-pause" class="btn-hud compact" type="button">||</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2D SPLINE TRACK EDITOR HUD ==================== -->
+  <div id="editor-hud" class="editor-hud hidden">
+    <div class="ed-topbar hud-card">
+      <input id="ed-name" class="lan-input ed-name" type="text" maxlength="32" value="My Technical Circuit" />
+      <select id="ed-theme" class="lan-input compact">
+        <option value="executive">Executive Studio</option>
+        <option value="blueprint">Blueprint Lab</option>
+        <option value="rooftop">Sunlit Rooftop</option>
+        <option value="midnight">Midnight HQ</option>
+      </select>
+      <select id="ed-closed" class="lan-input compact">
+        <option value="sprint">Point-to-Point</option>
+        <option value="loop">Closed Circuit</option>
+      </select>
+      <label class="ed-inline-range">
+        <span>Width <b id="ed-width-val">312px</b></span>
+        <input id="ed-width" type="range" min="115" max="225" step="5" value="156" />
+      </label>
+      <button class="btn-ghost compact" id="btn-ed-smooth">Smooth</button>
+      <button class="btn-ghost compact" id="btn-ed-fit">Fit View</button>
+      <button class="btn-ghost compact" id="btn-ed-undo">Undo</button>
+      <button class="btn-ghost compact" id="btn-ed-redo">Redo</button>
+      <button class="btn-primary btn-coral compact" id="btn-ed-test">Test Drive</button>
+      <button class="btn-primary btn-sage compact" id="btn-ed-save">Save</button>
+      <button class="btn-ghost compact" id="btn-ed-exit">Menu</button>
+    </div>
+
+    <aside class="ed-sidebar hud-card">
+      <div class="ed-head">
+        <span>2D Track Studio</span>
+        <span id="ed-stats" class="ed-stats">0m · 0 Nodes</span>
+      </div>
+      <div id="ed-crossing-warn" class="ed-warn hidden">Track segments overlap — drag nodes apart for a clean circuit.</div>
+      <div class="inline-row">
+        <select id="ed-remix-select" class="lan-input compact"></select>
+        <button class="btn-ghost compact" id="btn-ed-remix">Load</button>
+      </div>
+      <div class="ed-tri-row">
+        <button class="btn-ghost compact" id="btn-ed-new">New</button>
+        <button class="btn-ghost compact" id="btn-ed-export">Export</button>
+        <button class="btn-ghost compact" id="btn-ed-import">Import</button>
+      </div>
+
+      <div id="ed-node-box" class="ed-node-box">
+        <div class="ed-head">
+          <span id="ed-node-label">Node #1</span>
+          <span class="pill-tag tag-coral">SELECTED</span>
+        </div>
+        <label class="ed-field">
+          <span>Node Type</span>
+          <select id="ed-node-feat" class="lan-input compact">
+            <option value="normal">Pure Racing Tarmac</option>
+            <option value="checkpoint">Sector Checkpoint</option>
+          </select>
+        </label>
+        <div class="dual-row">
+          <button class="btn-secondary compact" id="btn-ed-insert">+ Insert After</button>
+          <button class="btn-danger compact" id="btn-ed-delete">Delete Node</button>
+        </div>
+      </div>
+
+      <div class="ed-help">
+        <b>Pinch-Free Splines:</b> Even razor 180&deg; hairpins render smoothly with zero wall spikes!<br />
+        L-Click: Add/Drag · R-Drag / WASD: Pan · Scroll: Zoom · Del: Remove Node
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+  <div id="pause-modal" class="overlay modal-overlay hidden">
+    <div class="modal-card">
+      <h2>PAUSED</h2>
+      <button class="btn-primary btn-sage" id="btn-pause-resume">Resume</button>
+      <button class="btn-primary btn-coral" id="btn-pause-restart">Restart Run</button>
+      <button class="btn-ghost" id="btn-pause-mobile">Mobile: AUTO</button>
+      <button class="btn-ghost" id="btn-pause-graphics">Graphics &amp; Performance</button>
+      <div class="vol-row">
+        <label for="pause-vol">SFX Volume</label>
+        <input type="range" id="pause-vol" min="0" max="1" step="0.05" value="0.85" />
+      </div>
+      <div class="dual-row">
+        <button class="btn-ghost" id="btn-pause-mute">SFX: ON</button>
+        <button class="btn-ghost" id="btn-pause-shake">Shake: ON</button>
+      </div>
+      <button class="btn-danger" id="btn-pause-menu">Main Menu</button>
+    </div>
+  </div>
+
+  <div id="graphics-modal" class="overlay modal-overlay hidden">
+    <div class="modal-card wide-card">
+      <div class="modal-hdr-row">
+        <h2>GRAPHICS &amp; PERFORMANCE</h2>
+        <span id="gfx-live-fps" class="live-fps">60 FPS</span>
+      </div>
+      <div class="preset-row">
+        <button class="btn-ghost" id="gfx-preset-low">LOW (540p)</button>
+        <button class="btn-ghost" id="gfx-preset-medium">MEDIUM (720p)</button>
+        <button class="btn-ghost" id="gfx-preset-high">HIGH (Native)</button>
+      </div>
+      <div class="gfx-grid" id="gfx-options-grid"></div>
+      <button class="btn-primary btn-sage" id="btn-gfx-close">Done</button>
+    </div>
+  </div>
+
+  <div id="results-modal" class="overlay modal-overlay hidden">
+    <div class="modal-card wide-card">
+      <h2 id="res-title">FINISHED</h2>
+      <div id="res-badge" class="res-badge"></div>
+      <p id="res-subtitle" class="res-sub"></p>
+      <div id="res-rows" class="res-rows"></div>
+      <div class="dual-row">
+        <button class="btn-primary btn-sage" id="btn-res-again">Drive Again</button>
+        <button class="btn-primary btn-coral" id="btn-res-next">Next Circuit</button>
+        <button class="btn-ghost" id="btn-res-menu">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOT SEAT SETUP & TURN HANDOVER -->
+  <div id="hotseat-setup-modal" class="overlay modal-overlay hidden">
+    <div class="modal-card wide-card">
+      <div class="modal-hdr-row">
+        <div>
+          <span class="pill-tag tag-amber">PASS &amp; PLAY</span>
+          <h2>HOT SEAT TIME TRIALS</h2>
+        </div>
+      </div>
+      <div class="lan-box">
+        <div class="lan-box-label">CIRCUIT</div>
+        <select id="hs-track-select" class="lan-input"></select>
+      </div>
+      <div class="lan-box">
+        <div class="lan-box-label">TIMED RUNS PER PLAYER</div>
+        <div class="preset-row" id="hs-runs-btns">
+          <button class="btn-ghost" data-hs-runs="1">1 Run</button>
+          <button class="btn-ghost active" data-hs-runs="2">2 Runs</button>
+          <button class="btn-ghost" data-hs-runs="3">3 Runs</button>
+        </div>
+      </div>
+      <div class="lan-box">
+        <div class="modal-hdr-row">
+          <span class="lan-box-label">DRIVERS (2–6 PLAYERS)</span>
+          <button class="btn-mini" id="btn-hs-add-player">+ Add Driver</button>
+        </div>
+        <div id="hs-player-inputs" class="hs-player-inputs"></div>
+      </div>
+      <div class="dual-row">
+        <button class="btn-primary btn-coral" id="btn-hs-start">START HOT SEAT</button>
+        <button class="btn-ghost" id="btn-hs-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hotseat-turn-modal" class="overlay modal-overlay hidden">
+    <div class="modal-card wide-card">
+      <div class="hs-turn-kicker" id="hs-turn-kicker">RUN 1</div>
+      <div class="hs-turn-banner">
+        <span id="hs-turn-dot" class="hs-turn-dot"></span>
+        <h2 id="hs-turn-title">PASS CONTROLS</h2>
+      </div>
+      <p id="hs-turn-target" class="res-sub"></p>
+      <div id="hs-turn-standings" class="res-rows"></div>
+      <button class="btn-primary btn-sage" id="btn-hs-begin-turn">READY — START RUN</button>
+    </div>
+  </div>
+
+  <!-- iOS ADD TO HOME SCREEN GUIDE MODAL -->
+  <div id="ios-install-modal" class="overlay modal-overlay hidden">
+    <div class="modal-card wide-card">
+      <div class="modal-hdr-row">
+        <div>
+          <span class="pill-tag tag-teal">iOS HOME SCREEN APP</span>
+          <h2>PLAY ON iPHONE &amp; iPAD</h2>
+        </div>
+      </div>
+      <p id="ios-lan-hint" class="res-sub"></p>
+      <div class="res-rows">
+        <div class="res-row"><span>1</span><b>Open in Safari</b><span class="val">Visit this game URL on iOS</span></div>
+        <div class="res-row"><span>2</span><b>Tap Share</b><span class="val">Bottom Safari toolbar icon</span></div>
+        <div class="res-row"><span>3</span><b>Add to Home Screen</b><span class="val">Installs fullscreen app icon</span></div>
+        <div class="res-row"><span>4</span><b>Play Anywhere</b><span class="val">Works offline + Touch Stick!</span></div>
+      </div>
+      <button class="btn-primary btn-sage" id="btn-ios-close">Got It</button>
+    </div>
+  </div>
+
+  <!-- JSON MODAL -->
+  <div id="json-modal" class="overlay modal-overlay hidden">
+    <div class="modal-card wide-card">
+      <h2>TRACK JSON</h2>
+      <textarea id="json-textarea" class="json-area" spellcheck="false" placeholder="Paste custom track JSON..."></textarea>
+      <div class="dual-row">
+        <button class="btn-secondary" id="btn-json-copy">Copy</button>
+        <button class="btn-primary btn-sage" id="btn-json-apply">Load JSON</button>
+        <button class="btn-ghost" id="btn-json-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/state.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/modes.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
